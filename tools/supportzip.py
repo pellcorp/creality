@@ -9,8 +9,12 @@ import zipfile
 from pathlib import Path
 
 
-def is_dead_symlink(path):
-    return path.is_symlink() and not path.exists()
+def should_skip(path):
+    if path.name.endswith(".secrets"):
+        return True
+    if path.is_symlink():
+        return not path.exists() or path.resolve().name.endswith(".secrets")
+    return False
 
 
 def make_zip(zip_name, sources, exclude_dirs=None):
@@ -20,7 +24,7 @@ def make_zip(zip_name, sources, exclude_dirs=None):
         for pattern in sources:
             for path_str in glob.glob(pattern, recursive=True):
                 path = Path(path_str)
-                if is_dead_symlink(path):
+                if should_skip(path):
                     continue
                 if path.is_file():
                     arcpath = str(path)
@@ -35,7 +39,7 @@ def make_zip(zip_name, sources, exclude_dirs=None):
 
                         for f in files:
                             fpath = Path(root) / f
-                            if is_dead_symlink(fpath):
+                            if should_skip(fpath):
                                 continue
                             arcpath = str(fpath)
                             printer_data_prefix = 'printer_data/'
