@@ -123,7 +123,21 @@ elif [ "$mode" = "latest" ]; then
     fi
 elif [ "$mode" = "list" ]; then
     if [ -d $BASEDIR/backups ] && [ $(ls -lt $BASEDIR/backups/backup-*.tar.gz 2> /dev/null | wc -l) -gt 0 ]; then
-        ls -lt $BASEDIR/backups/backup-*.tar.gz 2> /dev/null | grep -v "backup-latest.tar.gz" | awk '{print $9}' | awk -F '/' '{print $NF}'
+        for file in $(ls -lt $BASEDIR/backups/backup-*.tar.gz 2> /dev/null | awk '{print $9}' | awk -F '/' '{print $NF}'); do
+          if [ "$file" != "backup-latest.tar.gz" ]; then
+            probe=$(tar -zxOf $BASEDIR/backups/${file} | grep "\-probe" | awk -F '-' '{print $1}')
+            # without a probe the backup represents an aborted update and should be ignored
+            if [ -n "$probe" ]; then
+              if [ "$probe" != "loadcells" ]; then
+                tar -ztf $BASEDIR/backups/${file} printer_data/config/loadcells_zoffset.cfg > /dev/null 2>&1
+                if [ $? -eq 0 ]; then
+                  probe="${probe}-loadcells_zoffset"
+                fi
+              fi
+              echo "$file [$probe]"
+            fi
+          fi
+        done
         exit 0
     else
         echo "ERROR: No backups found"
