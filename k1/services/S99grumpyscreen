@@ -6,31 +6,6 @@ GUPPYSCREEN=/usr/data/grumpyscreen/grumpyscreen
 GUPPYSCREEN_LOG=/usr/data/printer_data/logs/grumpyscreen.log
 PID_FILE="/var/run/guppyscreen.pid"
 SVC_NAME=guppyscreen
-CONFIG_HELPER=/usr/data/pellcorp/tools/config-helper.py
-
-MODEL=$(/usr/bin/get_sn_mac.sh model)
-if [ "$MODEL" = "Nebula Pad" ]; then
-  MODEL=NEBULA
-fi
-
-# FIXME - ideally maybe we should change grumpyscreen to nicely handle an error code from switch to stock so we dont need to disable the button
-if [ "$MODEL" = "NEBULA" ] && grep -q '^switch_to_stock_cmd:[[:space:]]*[^[:space:]]' /usr/data/grumpyscreen/grumpyscreen.cfg; then
-  sed -i "s/switch_to_stock_cmd:.*/switch_to_stock_cmd:/g" /usr/data/grumpyscreen/grumpyscreen.cfg
-fi
-
-# for K1, etc rotate=3
-DISPLAY_ROTATE=3
-
-# nebula pads except for Ender 5 Max are 0
-if [ "$MODEL" = "NEBULA" ] || [ "$MODEL" = "F005" ] || [ "$MODEL" = "F003" ]; then
-  DISPLAY_ROTATE=0
-elif [ "$MODEL" = "F004" ]; then
-  DISPLAY_ROTATE=2
-fi
-
-if ! grep -q "^display_rotate: $DISPLAY_ROTATE" /usr/data/grumpyscreen/grumpyscreen.cfg; then
-  sed -i "s/display_rotate:.*/display_rotate: $DISPLAY_ROTATE/g" /usr/data/grumpyscreen/grumpyscreen.cfg
-fi
 
 start_server() {
     # kill the boot display so it does not keep showing over top of grumpyscreen
@@ -41,6 +16,30 @@ start_server() {
     # rotate the log at start once it passes 1 MB, keeping a single .old copy
     if [ -f "$GUPPYSCREEN_LOG" ] && [ "$(wc -c < "$GUPPYSCREEN_LOG")" -gt 1048576 ]; then
         mv -f "$GUPPYSCREEN_LOG" "$GUPPYSCREEN_LOG.old"
+    fi
+
+    MODEL=$(/usr/bin/get_sn_mac.sh model)
+    if [ "$MODEL" = "Nebula Pad" ]; then
+      MODEL=NEBULA
+    fi
+
+    # FIXME - ideally maybe we should change grumpyscreen to nicely handle an error code from switch to stock so we dont need to disable the button
+    if [ "$MODEL" = "NEBULA" ] && grep -q '^switch_to_stock_cmd:[[:space:]]*[^[:space:]]' /usr/data/grumpyscreen/grumpyscreen.cfg; then
+      sed -i "s/switch_to_stock_cmd:.*/switch_to_stock_cmd:/g" /usr/data/grumpyscreen/grumpyscreen.cfg
+    fi
+
+    # for K1, etc rotate=3
+    DISPLAY_ROTATE=3
+
+    # nebula pads except for Ender 5 Max are 0
+    if [ "$MODEL" = "NEBULA" ] || [ "$MODEL" = "F005" ] || [ "$MODEL" = "F003" ]; then
+      DISPLAY_ROTATE=0
+    elif [ "$MODEL" = "F004" ]; then
+      DISPLAY_ROTATE=2
+    fi
+
+    if ! grep -q "^display_rotate: $DISPLAY_ROTATE" /usr/data/grumpyscreen/grumpyscreen.cfg; then
+      sed -i "s/display_rotate:.*/display_rotate: $DISPLAY_ROTATE/g" /usr/data/grumpyscreen/grumpyscreen.cfg
     fi
 
     export HOME=/root
