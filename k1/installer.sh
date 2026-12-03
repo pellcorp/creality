@@ -1083,17 +1083,6 @@ function install_grumpyscreen() {
         cp /usr/data/pellcorp/config/grumpyscreen.ini /usr/data/printer_data/config/
         cp /usr/data/pellcorp/k1/services/S99grumpyscreen /etc/init.d/ || exit $?
 
-        # for K1, etc rotate=3
-        DISPLAY_ROTATE=3
-        # nebula pads except for Ender 5 Max are 0
-        if [ "$MODEL" = "NEBULA" ] || [ "$MODEL" = "F005" ] || [ "$MODEL" = "F003" ]; then
-          DISPLAY_ROTATE=0
-        elif [ "$MODEL" = "F004" ]; then
-          DISPLAY_ROTATE=2
-        fi
-
-        sed -i "s:DISPLAY_ROTATE=0:DISPLAY_ROTATE=$DISPLAY_ROTATE:g" /etc/init.d/S99grumpyscreen
-
         kinematics=$($CONFIG_HELPER --get-section-entry "printer" "kinematics")
         if [ "$kinematics" = "cartesian" ]; then
           sed -i "s:INVERT_Z_ICON=false:INVERT_Z_ICON=true:g" /etc/init.d/S99grumpyscreen
