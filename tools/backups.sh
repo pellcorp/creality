@@ -29,10 +29,15 @@ fi
 
 mode=
 restore=
+comment=
 while true; do
     if [ "$1" = "--create" ]; then
         mode=create
         shift
+        if [ -n "$1" ]; then
+          comment="$1"
+          shift
+        fi
     elif [ "$1" = "--latest" ]; then
         shift
         mode=latest
@@ -42,7 +47,7 @@ while true; do
     elif [ "$1" = "--restore" ]; then
         shift
         mode=restore
-        restore=$1
+        restore=$(echo $1 | sed 's/backup-//g' | sed 's/.tar.gz//g')
         shift
 
         if [ "$restore" = "latest" ]; then
@@ -54,6 +59,7 @@ while true; do
             fi
         fi
 
+        restore="backup-${restore}.tar.gz"
         if [ ! -f $BASEDIR/backups/$restore ]; then
             echo "ERROR: Backup $BASEDIR/backups/$restore not found!"
             exit 1
@@ -95,13 +101,27 @@ if [ "$mode" = "create" ]; then
         PELLCORP_OVERRIDES='pellcorp-overrides/*'
     fi
 
+    COMMENT=''
     PELLCORP_DONE=''
     if [ -f pellcorp.done ]; then
         PELLCORP_DONE=pellcorp.done
+
+        probe=$(cat $BASEDIR/pellcorp.done | grep "\-probe" | awk -F '-' '{print $1}')
+        if [ -n "$probe" ]; then
+            if [ "$probe" != "loadcells" ]; then
+                  if [ -f $BASEDIR/printer_data/config/loadcells_zoffset.cfg ]; then
+                    probe="${probe}-loadcells_zoffset"
+                  fi
+            fi
+        fi
+        COMMENT="${comment} - $probe"
     fi
 
+    echo "$COMMENT" > .comment
+
     if [ -n "$CFG_ARG" ] || [ -n "$CONF_ARG" ] || [ -n "$PELLCORP_BACKUPS" ] || [ -n "$PELLCORP_OVERRIDES" ] || [ -n "$PELLCORP_DONE" ]; then
-        tar -zcf $BASEDIR/backups/backup-${TIMESTAMP}.tar.gz $CFG_ARG $INI_ARG $CONF_ARG $PELLCORP_BACKUPS $PELLCORP_OVERRIDES $PELLCORP_DONE
+        tar -zcf $BASEDIR/backups/backup-${TIMESTAMP}.tar.gz .comment $CFG_ARG $INI_ARG $CONF_ARG $PELLCORP_BACKUPS $PELLCORP_OVERRIDES $PELLCORP_DONE
+        rm .comment
         sync
     fi
 
@@ -125,17 +145,23 @@ elif [ "$mode" = "list" ]; then
     if [ -d $BASEDIR/backups ] && [ $(ls -lt $BASEDIR/backups/backup-*.tar.gz 2> /dev/null | wc -l) -gt 0 ]; then
         for file in $(ls -lt $BASEDIR/backups/backup-*.tar.gz 2> /dev/null | awk '{print $9}' | awk -F '/' '{print $NF}'); do
           if [ "$file" != "backup-latest.tar.gz" ]; then
-            probe=$(tar -zxOf $BASEDIR/backups/${file} | grep "\-probe" | awk -F '-' '{print $1}')
-            # without a probe the backup represents an aborted update and should be ignored
-            if [ -n "$probe" ]; then
-              if [ "$probe" != "loadcells" ]; then
-                tar -ztf $BASEDIR/backups/${file} printer_data/config/loadcells_zoffset.cfg > /dev/null 2>&1
-                if [ $? -eq 0 ]; then
-                  probe="${probe}-loadcells_zoffset"
+            comment=$(tar -zxOf $BASEDIR/backups/${file} .comment 2> /dev/null)
+            if [ -z "$comment" ]; then
+              comment=$(tar -zxOf $BASEDIR/backups/${file} | grep "\-probe" | awk -F '-' '{print $1}')
+              # without a probe the backup represents an aborted update and should be ignored
+              if [ -n "$comment" ]; then
+                if [ "$comment" != "loadcells" ]; then
+                  tar -ztf $BASEDIR/backups/${file} printer_data/config/loadcells_zoffset.cfg > /dev/null 2>&1
+                  if [ $? -eq 0 ]; then
+                    comment="${comment}-loadcells_zoffset"
+                  fi
                 fi
               fi
-              echo "$file [$probe]"
             fi
+
+            # fix can we merge the seds ???
+            file=$(echo $file | sed 's/backup-//g' | sed 's/.tar.gz//g')
+            echo "$file [$comment]"
           fi
         done
         exit 0
@@ -164,6 +190,7 @@ elif [ "$mode" = "restore" ] && [ -f $BASEDIR/backups/$restore ]; then
         echo "ERROR: This backup cannot be used to do a full restoration - it is missing printer_data/config/"
         valid_backup=false
     fi
+
     if [ "$valid_backup" = "false" ]; then
         exit 1
     fi
@@ -190,7 +217,7 @@ elif [ "$mode" = "restore" ] && [ -f $BASEDIR/backups/$restore ]; then
     fi
 
     echo "Restoring $restore ..."
-    tar -zxf $BASEDIR/backups/$restore -C $BASEDIR
+    tar -zxf $BASEDIR/backups/$restore --exclude='.comment' -C $BASEDIR
     sync
 
     # make sure an empty directory gets created for a restoration
@@ -202,7 +229,7 @@ elif [ "$mode" = "restore" ] && [ -f $BASEDIR/backups/$restore ]; then
     sudo systemctl restart moonraker
 else
     echo "You have the following options for using:"
-    echo "  $0 --create"
+    echo "  $0 --create [comment]"
     echo "  $0 --latest"
     echo "  $0 --list"
     echo "  $0 --restore <backup file|latest>"
