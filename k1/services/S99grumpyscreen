@@ -23,7 +23,6 @@ start_server() {
       MODEL=NEBULA
     fi
 
-    # FIXME - ideally maybe we should change grumpyscreen to nicely handle an error code from switch to stock so we dont need to disable the button
     if [ "$MODEL" = "NEBULA" ] && grep -q '^switch_to_stock_cmd:[[:space:]]*[^[:space:]]' /usr/data/grumpyscreen/grumpyscreen.cfg; then
       sed -i "s/switch_to_stock_cmd:.*/switch_to_stock_cmd:/g" /usr/data/grumpyscreen/grumpyscreen.cfg
     fi
