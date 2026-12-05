@@ -428,15 +428,8 @@ function setup_bltouch() {
         fi
         $CONFIG_HELPER --replace-section-entry "safe_z_home" "z_hop" 5
 
-        # need to add a empty bltouch section for baby stepping to work
-        $CONFIG_HELPER --remove-section "bltouch" || exit $?
-        $CONFIG_HELPER --add-section "bltouch" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry bltouch z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "bltouch" "# z_offset" "0.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "bltouch" "z_offset" "0.0" || exit $?
-        fi
+        # for bltouch probe deploy issues occur with safe z at 3
+        $CONFIG_HELPER --replace-section-entry "safe_z_home" "z_hop" 5
 
         if [ -f $BASEDIR/pellcorp-backups/bltouch.factory.cfg ]; then
             $CONFIG_HELPER --file bltouch.cfg --patches $BASEDIR/pellcorp-backups/bltouch.factory.cfg --quiet || exit $?
@@ -466,16 +459,6 @@ function setup_microprobe() {
         # remove previous directly imported microprobe config
         $CONFIG_HELPER --remove-section "output_pin probe_enable" || exit $?
 
-        # need to add a empty probe section for baby stepping to work
-        $CONFIG_HELPER --remove-section "probe" || exit $?
-        $CONFIG_HELPER --add-section "probe" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry probe z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "probe" "# z_offset" "0.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "probe" "z_offset" "0.0" || exit $?
-        fi
-
         if [ -f $BASEDIR/pellcorp-backups/microprobe.factory.cfg ]; then
             $CONFIG_HELPER --file microprobe.cfg --patches $BASEDIR/pellcorp-backups/microprobe.factory.cfg --quiet || exit $?
         fi
@@ -497,16 +480,6 @@ function setup_klicky() {
 
         cp $BASEDIR/pellcorp/config/klicky.cfg $BASEDIR/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "klicky.cfg" || exit $?
-
-        # need to add a empty probe section for baby stepping to work
-        $CONFIG_HELPER --remove-section "probe" || exit $?
-        $CONFIG_HELPER --add-section "probe" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry probe z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "probe" "# z_offset" "2.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "probe" "z_offset" "2.0" || exit $?
-        fi
 
         cp $BASEDIR/pellcorp/config/klicky_macro.cfg $BASEDIR/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "klicky_macro.cfg" || exit $?
@@ -565,25 +538,6 @@ function setup_cartotouch() {
         y_position_mid=$($CONFIG_HELPER --get-section-entry "stepper_y" "position_max" --divisor 2 --integer)
         x_position_mid=$($CONFIG_HELPER --get-section-entry "stepper_x" "position_max" --divisor 2 --integer)
         $CONFIG_HELPER --file cartotouch.cfg --replace-section-entry "bed_mesh" "zero_reference_position" "$x_position_mid,$y_position_mid" || exit $?
-
-        # as we are referencing the included cartographer now we want to remove the included value
-        # from any previous installation
-        $CONFIG_HELPER --remove-section "scanner" || exit $?
-        $CONFIG_HELPER --add-section "scanner" || exit $?
-
-        scanner_touch_z_offset=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry scanner scanner_touch_z_offset)
-        if [ -n "$scanner_touch_z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "scanner" "# scanner_touch_z_offset" "0.05" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "scanner" "scanner_touch_z_offset" "0.05" || exit $?
-        fi
-
-        scanner_mode=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry scanner mode)
-        if [ -n "$scanner_mode" ]; then
-            $CONFIG_HELPER --replace-section-entry "scanner" "# mode" "touch" || exit $?
-        else
-            $CONFIG_HELPER --replace-section-entry "scanner" "mode" "touch" || exit $?
-        fi
 
         echo "cartotouch-probe" >> $BASEDIR/pellcorp.done
         sync
@@ -706,16 +660,6 @@ function setup_beacon() {
         x_position_mid=$($CONFIG_HELPER --get-section-entry "stepper_x" "position_max" --divisor 2 --integer)
         $CONFIG_HELPER --file beacon.cfg --replace-section-entry "bed_mesh" "zero_reference_position" "$x_position_mid,$y_position_mid" || exit $?
 
-        $CONFIG_HELPER --remove-section "beacon" || exit $?
-        $CONFIG_HELPER --add-section "beacon" || exit $?
-
-        beacon_cal_nozzle_z=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry beacon cal_nozzle_z)
-        if [ -n "$beacon_cal_nozzle_z" ]; then
-          $CONFIG_HELPER --replace-section-entry "beacon" "# cal_nozzle_z" "0.1" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "beacon" "cal_nozzle_z" "0.1" || exit $?
-        fi
-
         echo "beacon-probe" >> $BASEDIR/pellcorp.done
         sync
         return 1
@@ -756,9 +700,6 @@ function setup_btteddy() {
         cp $BASEDIR/pellcorp/config/btteddy_macro.cfg $BASEDIR/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "btteddy_macro.cfg" || exit $?
 
-        $CONFIG_HELPER --remove-section "probe_eddy_current btt_eddy" || exit $?
-        $CONFIG_HELPER --add-section "probe_eddy_current btt_eddy" || exit $?
-
         echo "btteddy-probe" >> $BASEDIR/pellcorp.done
         sync
         return 1
@@ -788,8 +729,6 @@ function set_serial_eddyng() {
 }
 
 function setup_eddyng() {
-    local klipper_fork=$1
-
     grep -q "eddyng-probe" $BASEDIR/pellcorp.done
     if [ $? -ne 0 ]; then
         echo
@@ -800,13 +739,6 @@ function setup_eddyng() {
 
         cp $BASEDIR/pellcorp/config/eddyng_macro.cfg $BASEDIR/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "eddyng_macro.cfg" || exit $?
-
-        if [ "$klipper_fork" = "kalico" ]; then
-          $CONFIG_HELPER --file eddyng_macro.cfg --replace-section-entry "gcode_macro BED_MESH_CALIBRATE" "variable_scan_type" "'experimental'" || exit $?
-        fi
-
-        $CONFIG_HELPER --remove-section "probe_eddy_ng btt_eddy" || exit $?
-        $CONFIG_HELPER --add-section "probe_eddy_ng btt_eddy" || exit $?
 
         echo "eddyng-probe" >> $BASEDIR/pellcorp.done
         sync
@@ -963,15 +895,6 @@ function setup_loadcells_zoffset() {
 
     cp $BASEDIR/pellcorp/config/loadcells_wipe.cfg $BASEDIR/printer_data/config/ || exit $?
     $CONFIG_HELPER --add-include "loadcells_wipe.cfg" || exit $?
-
-    $CONFIG_HELPER --remove-section "load_cell_probe" || exit $?
-    $CONFIG_HELPER --add-section "load_cell_probe" || exit $?
-    z_offset=$($CONFIG_HELPER --ignore-missing --file $BASEDIR/pellcorp-overrides/printer.cfg.save_config --get-section-entry load_cell_probe z_offset)
-    if [ -n "$z_offset" ]; then
-      $CONFIG_HELPER --replace-section-entry "load_cell_probe" "# z_offset" "0.0" || exit $?
-    else
-      $CONFIG_HELPER --replace-section-entry "load_cell_probe" "z_offset" "0.0" || exit $?
-    fi
 
     # the load cell probe is done at the zero reference position, cartotouch, cartographer and beacon already define it
     if [ "$probe" = "bltouch" ] || [ "$probe" = "microprobe" ] || [ "$probe" = "btteddy" ] || [ "$probe" = "eddyng" ] || [ "$probe" = "klicky" ]; then
@@ -1667,7 +1590,7 @@ set -o pipefail # preserve installer failures through tee
       setup_btteddy
       setup_probe_specific=$?
     elif [ "$probe" = "eddyng" ]; then
-      setup_eddyng $klipper_fork
+      setup_eddyng
       setup_probe_specific=$?
     elif [ "$probe" = "microprobe" ]; then
       setup_microprobe

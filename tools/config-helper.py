@@ -4,7 +4,7 @@
 # https://github.com/pyscaffold/configupdater
 #
 
-import optparse, os, sys
+import optparse, os, re, sys
 import os.path
 from configupdater import ConfigUpdater
 from configupdater.block import Comment, Space
@@ -93,6 +93,32 @@ def replace_section_value(updater, section_name, key, value):
                         option.attach(section)
                         section.structure.insert(len(section.structure) - 1, option)
                 return True
+    return False
+
+
+def comment_section_value(updater, section_name, key):
+    section = updater.get_section(section_name, None)
+    if section is None:
+        return False
+
+    # Commented options are usually Comment blocks, so section.get() misses them.
+    pattern = re.compile(r'^\s*[#;]\s*' + re.escape(key) + r'\s*[:=]', re.IGNORECASE)
+    for block in section.structure:
+        # Indented comments can be parsed as options; skip multiline option bodies.
+        lines = block.lines if isinstance(block, Comment) else block.lines[:1]
+        if any(pattern.match(line) for line in lines):
+            return remove_section_value(updater, section_name, key)
+
+    current_value = section.get(key, None)
+    if current_value is not None:
+        comment = Comment(container=section)
+        for line in str(current_value).splitlines(keepends=True):
+            comment.add_line(f'#{line}')
+        index = current_value.container_idx
+        current_value.detach()
+        section.structure.insert(index, comment)
+        return True
+
     return False
 
 
@@ -263,6 +289,8 @@ def main():
     exit_code = 0
     opts = optparse.OptionParser("Config Helper")
     opts.add_option("", "--file", dest="config_file", default=f'{PRINTER_CONFIG_DIR}/printer.cfg')
+    opts.add_option("", "--save-config", dest="save_config", default=False, action='store_true',
+                    help="Read only #*# SAVE_CONFIG entries without modifying the file")
     opts.add_option("", "--output", dest="output")
     opts.add_option("", "--remove-section", dest="remove_section", nargs=1, type="string")
     opts.add_option("", "--add-macro", dest="add_macro", nargs=3, type="string")
@@ -280,6 +308,8 @@ def main():
     opts.add_option("", "--plus", dest="plus", nargs=1, type="int")
     opts.add_option("", "--quiet", dest="quiet", default=False, action='store_true')
     opts.add_option("", "--replace-section-entry", dest="replace_section_entry", nargs=3, type="string")
+    opts.add_option("", "--comment-section-entry", dest="comment_section_entry", nargs=2, type="string",
+                    help="Comment an existing entry; leave missing entries unchanged")
     opts.add_option("", "--remove-include", dest="remove_include", nargs=1, type="string")
     opts.add_option("", "--add-include", dest="add_include", nargs=1, type="string")
     opts.add_option("", "--include-exists", dest="include_exists", nargs=1, type="string")
@@ -310,12 +340,14 @@ def main():
     read_only = False
     updater = ConfigUpdater(strict=False, allow_no_value=True, space_around_delimiters=False, delimiters=(":", "="))
 
-    # for reading config from printer.cfg.save_config it has to be read only
-    if 'printer.cfg.save_config' == os.path.basename(config_file):
+    # Reading generated SAVE_CONFIG entries must be read only.
+    if options.save_config or 'printer.cfg.save_config' == os.path.basename(config_file):
         read_only = True
         with open(config_file, 'r') as file:
             lines = ""
             for line in file:
+                if options.save_config and not line.startswith("#*#"):
+                    continue
                 if "SAVE_CONFIG" in line or "DO NOT EDIT" in line:
                     line = line.replace("#*#", "#")
                 elif line == "#*#":
@@ -432,6 +464,8 @@ def main():
         update_display_name = replace_section_value(updater, macro, "display_name", options.add_macro[1])
         updated_icon = replace_section_value(updater, macro, "icon", options.add_macro[2])
         updated = added_macro or update_display_name or updated_icon
+    elif options.comment_section_entry:
+        updated = comment_section_value(updater, *options.comment_section_entry)
     elif options.replace_section_entry:
         updated = replace_section_value(updater, options.replace_section_entry[0], options.replace_section_entry[1], options.replace_section_entry[2])
     elif options.remove_include:

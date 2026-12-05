@@ -99,12 +99,65 @@ apply_overrides() {
                 echo "WARN: Ignoring $file ..."
             elif [ -f "$BASEDIR/pellcorp-backups/$file" ] || [ -f "$BASEDIR/pellcorp/config/$file" ] || [ -f "$BASEDIR/pellcorp/k1/$file" ]; then
                 if [ -f $BASEDIR/printer_data/config/$file ]; then
-                    # we are migrating the bltouch and microprobe sections from printer.cfg to their own files, so we need to
-                    # ignore any existing config overrides for these sections from printer.cfg, we won't try and automatically
-                    # migrate them, as we have already done that for generating config overrides so the only time this
-                    # will be an issue is for a factory reset with old overrides!
                     if [ "$file" = "printer.cfg" ]; then
-                        $CONFIG_HELPER --file $file --overrides $overrides_dir/$file --exclude-sections probe,bltouch || exit $?
+                        $CONFIG_HELPER --file $file --overrides $overrides_dir/$file || exit $?
+
+                        # for legacy installations get rid of the btteddy_zoffset
+                        if grep -q "^\[include btteddy_zoffset.cfg\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                          $CONFIG_HELPER --remove-include "btteddy_zoffset.cfg" || exit $?
+                        fi
+
+                        # migrating the probe fragments, actually we are just going to be dropping the section
+                        # and we might miss migrating a manually modified z-offset, but if users had followed the
+                        # docs the z_offset would be defined in the save config so im just going to assume they did the right thing
+                        if [ "$probe" = "bltouch" ]; then
+                          if grep -q "^\[bltouch\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating bltouch.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "bltouch"
+                          fi
+                        elif [ "$probe" = "microprobe" ] || [ "$probe" = "klicky" ]; then
+                          if grep -q "^\[probe\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating ${probe}.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "probe"
+                          fi
+                        elif [ "$probe" = "cartotouch" ]; then
+                          if grep -q "^\[scanner\]" $BASEDIR/printer_data/config/printer.cfg; then
+                            echo "WARN: Migrating cartotouch.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "scanner"
+                          fi
+                        elif [ "$probe" = "cartographer" ]; then
+                          if grep -q "^\[cartographer\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating cartographer.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "cartographer"
+                          fi
+                        elif [ "$probe" = "beacon" ]; then
+                          if grep -q "^\[beacon\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating beacon.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "beacon"
+                          fi
+                        elif [ "$probe" = "btteddy" ]; then
+                          if grep -q "^\[probe_eddy_current btt_eddy\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating btteddy.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "probe_eddy_current btt_eddy"
+                          fi
+                        elif [ "$probe" = "eddyng" ]; then
+                          if grep -q "^\[probe_eddy_ng btt_eddy\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating eddyng.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "probe_eddy_ng btt_eddy"
+                          fi
+                        elif [ "$probe" = "loadcells" ]; then
+                          if grep -q "^\[load_cell_probe\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating loadcells.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "load_cell_probe"
+                          fi
+                        fi
+
+                        if [ "$probe" != "loadcells" ]; then
+                          if grep -q "^\[load_cell_probe\]" "$BASEDIR/printer_data/config/printer.cfg"; then
+                            echo "WARN: Migrating loadcells_zoffset.cfg from printer.cfg ..."
+                            $CONFIG_HELPER --remove-section "load_cell_probe"
+                          fi
+                        fi
                     else
                       if [ "$file" = "homing.cfg" ]; then
                         tmc_driver=$($CONFIG_HELPER --list-sections tmc% | grep stepper_x | awk -F ' ' '{print $1}')
@@ -172,7 +225,7 @@ apply_overrides() {
         # we want to apply the save config last
         if [ -f $overrides_dir/printer.cfg.save_config ]; then
             # if the printer.cfg already has SAVE_CONFIG skip applying it again
-            if ! grep -q "#*# <---------------------- SAVE_CONFIG ---------------------->" $BASEDIR/printer_data/config/printer.cfg ; then
+            if ! grep -q "#*# <---------------------- SAVE_CONFIG ---------------------->" $BASEDIR/printer_data/config/printer.cfg; then
                 echo
                 echo "INFO: Applying save config state to $BASEDIR/printer_data/config/printer.cfg"
                 echo "" >> $BASEDIR/printer_data/config/printer.cfg
@@ -188,10 +241,44 @@ apply_overrides() {
                   $SAVE_CONFIG_HELPER --remove-section 'temperature_probe btt_eddy'
                 fi
 
+                # this section actually needs to run every time it ensures for various probes we comment out
+                # the default value so that the save config value applies cleanly
+                if [ "$probe" = "bltouch" ]; then
+                  if $CONFIG_HELPER --save-config --section-entry-exists "bltouch" "z_offset"; then
+                    $CONFIG_HELPER --file "bltouch.cfg" --comment-section-entry "bltouch" "z_offset"
+                  fi
+                elif [ "$probe" = "microprobe" ] || [ "$probe" = "klicky" ]; then
+                  if $CONFIG_HELPER --save-config --section-entry-exists "probe" "z_offset"; then
+                    $CONFIG_HELPER --file "${probe}.cfg" --comment-section-entry "probe" "z_offset"
+                  fi
+                elif [ "$probe" = "cartotouch" ]; then
+                  for entry in mode scanner_touch_z_offset; do
+                    if $CONFIG_HELPER --save-config --section-entry-exists "scanner" "$entry"; then
+                      $CONFIG_HELPER --file "cartotouch.cfg" --comment-section-entry "scanner" "$entry"
+                    fi
+                  done
+                elif [ "$probe" = "loadcells" ]; then
+                  if $CONFIG_HELPER --save-config --section-entry-exists "load_cell_probe" "z_offset"; then
+                    $CONFIG_HELPER --file "loadcells.cfg" --comment-section-entry "load_cell_probe" "z_offset"
+                  fi
+                fi
+
+                if [ "$probe" != "loadcells" ]; then
+                  if $CONFIG_HELPER --save-config --section-entry-exists "load_cell_probe" "z_offset"; then
+                    $CONFIG_HELPER --file "loadcells_zoffset.cfg" --comment-section-entry "load_cell_probe" "z_offset"
+                  fi
+                fi
+
                 return_status=1
             else
                 echo "WARN: Skipped applying save config state to $BASEDIR/printer_data/config/printer.cfg"
             fi
+        fi
+
+        # these files are not used anymore
+        if [ "$probe" = "btteddy" ]; then
+          [ -f $BASEDIR/printer_data/config/variables.cfg ] && rm $BASEDIR/printer_data/config/variables.cfg
+          [ -f $BASEDIR/printer_data/config/btteddy_zoffset.cfg ] && rm $BASEDIR/printer_data/config/btteddy_zoffset.cfg
         fi
 
         if [ -d /tmp/overrides.$$ ]; then

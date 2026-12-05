@@ -1,4 +1,7 @@
 import importlib.util
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -160,6 +163,66 @@ class ReplaceSectionValueTest(unittest.TestCase):
 
         self.assertTrue(updated)
         self.assert_z_offset_follows_section(updater)
+
+
+class CommentSectionEntryTest(unittest.TestCase):
+    def test_comments_entries_and_is_idempotent(self):
+        cases = (
+            (
+                "active entry",
+                "[probe]\npin: PA1\nz_offset: 1.5 # calibrated\nspeed: 5\n\n",
+                "[probe]\npin: PA1\n#z_offset: 1.5 # calibrated\nspeed: 5\n\n",
+            ),
+            (
+                "multiline entry",
+                "[probe]\nz_offset:\n    1.5\n    2.0\nspeed: 5\n\n",
+                "[probe]\n#z_offset:\n#    1.5\n#    2.0\nspeed: 5\n\n",
+            ),
+            (
+                "missing entry",
+                "[probe]\npin: PA1\nspeed: 5\n\n",
+                "[probe]\npin: PA1\nspeed: 5\n\n",
+            ),
+            (
+                "empty section",
+                "[probe]\n\n",
+                "[probe]\n\n",
+            ),
+            (
+                "already commented entry",
+                "[probe]\n# z_offset: 1.5\nspeed: 5\n\n",
+                "[probe]\n# z_offset: 1.5\nspeed: 5\n\n",
+            ),
+            (
+                "existing comment and active entry",
+                "[probe]\n# z_offset: 1.5\nz_offset: 2.0\nspeed: 5\n\n",
+                "[probe]\n# z_offset: 1.5\nspeed: 5\n\n",
+            ),
+            (
+                "missing section",
+                "[other]\nz_offset: 1.5\n",
+                "[other]\nz_offset: 1.5\n",
+            ),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            config_file = Path(directory) / "probe.cfg"
+            for name, original, expected in cases:
+                with self.subTest(case=name):
+                    config_file.write_text(original)
+                    # Re-read the saved config to catch duplicated comments.
+                    for run in range(2):
+                        result = subprocess.run(
+                            [
+                                sys.executable,
+                                str(CONFIG_HELPER_PATH),
+                                "--file", str(config_file),
+                                "--comment-section-entry", "probe", "z_offset",
+                            ],
+                            capture_output=True,
+                            text=True,
+                        )
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(config_file.read_text(), expected, f"run {run + 1}")
 
 
 if __name__ == "__main__":

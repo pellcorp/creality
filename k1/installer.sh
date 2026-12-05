@@ -1331,12 +1331,6 @@ function cleanup_probe() {
     fi
     $CONFIG_HELPER --remove-include "$probe.cfg" || exit $?
 
-    # if switching from btt eddy remove these files
-    if [ "$probe" = "btteddy" ]; then
-        [ -f /usr/data/printer_data/config/variables.cfg ] && rm /usr/data/printer_data/config/variables.cfg
-        [ -f /usr/data/printer_data/config/btteddy_zoffset.cfg ] && rm /usr/data/printer_data/config/btteddy_zoffset.cfg
-    fi
-
     if [ "$probe" = "eddyng" ]; then
         probe=btteddy
     fi
@@ -1427,16 +1421,7 @@ function setup_bltouch() {
         $CONFIG_HELPER --file homing.cfg --replace-section-entry "gcode_macro _HOMING_PARAMS" "variable_safe_z" "5" || exit $?
         $CONFIG_HELPER --replace-section-entry "safe_z_home" "z_hop" 5
 
-        # need to add a empty bltouch section for baby stepping to work
-        $CONFIG_HELPER --remove-section "bltouch" || exit $?
-        $CONFIG_HELPER --add-section "bltouch" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry bltouch z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "bltouch" "# z_offset" "0.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "bltouch" "z_offset" "0.0" || exit $?
-        fi
-
+        
         if [ "$MODEL" = "NEBULA" ] && [ -f /usr/data/pellcorp-backups/bltouch.factory.cfg ]; then
             $CONFIG_HELPER --file bltouch.cfg --patches /usr/data/pellcorp-backups/bltouch.factory.cfg --quiet || exit $?
         fi
@@ -1465,16 +1450,6 @@ function setup_microprobe() {
         # remove previous directly imported microprobe config
         $CONFIG_HELPER --remove-section "output_pin probe_enable" || exit $?
 
-        # need to add a empty probe section for baby stepping to work
-        $CONFIG_HELPER --remove-section "probe" || exit $?
-        $CONFIG_HELPER --add-section "probe" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry probe z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "probe" "# z_offset" "0.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "probe" "z_offset" "0.0" || exit $?
-        fi
-
         echo "microprobe-probe" >> /usr/data/pellcorp.done
         sync
 
@@ -1492,16 +1467,6 @@ function setup_klicky() {
 
         cp /usr/data/pellcorp/config/klicky.cfg /usr/data/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "klicky.cfg" || exit $?
-
-        # need to add a empty probe section for baby stepping to work
-        $CONFIG_HELPER --remove-section "probe" || exit $?
-        $CONFIG_HELPER --add-section "probe" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry probe z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "probe" "# z_offset" "2.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "probe" "z_offset" "2.0" || exit $?
-        fi
 
         cp /usr/data/pellcorp/config/klicky_macro.cfg /usr/data/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "klicky_macro.cfg" || exit $?
@@ -1547,16 +1512,6 @@ function setup_loadcells() {
           $CONFIG_HELPER --file loadcells_wipe.cfg --replace-section-entry "gcode_macro _LOAD_CELL_WIPE_VARIABLES" "variable_k1c_brush" "True" || exit $?
         fi
 
-        # need to add a empty load_cell_probe section for baby stepping to work
-        $CONFIG_HELPER --remove-section "load_cell_probe" || exit $?
-        $CONFIG_HELPER --add-section "load_cell_probe" || exit $?
-        z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry load_cell_probe z_offset)
-        if [ -n "$z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "load_cell_probe" "# z_offset" "0.0" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "load_cell_probe" "z_offset" "0.0" || exit $?
-        fi
-
         echo "loadcells-probe" >> /usr/data/pellcorp.done
         sync
 
@@ -1581,18 +1536,6 @@ function setup_loadcells_zoffset() {
     # the K1C and K1 SE have a brush at the back of the bed
     if [ "$MODEL" = "K1C" ] || [ "$MODEL" = "K1 SE" ]; then
       $CONFIG_HELPER --file loadcells_wipe.cfg --replace-section-entry "gcode_macro _LOAD_CELL_WIPE_VARIABLES" "variable_k1c_brush" "True" || exit $?
-    fi
-
-    # btteddy_zoffset.cfg and loadcells_zoffset.cfg both set the z-offset
-    $CONFIG_HELPER --remove-include "btteddy_zoffset.cfg" || exit $?
-
-    $CONFIG_HELPER --remove-section "load_cell_probe" || exit $?
-    $CONFIG_HELPER --add-section "load_cell_probe" || exit $?
-    z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry load_cell_probe z_offset)
-    if [ -n "$z_offset" ]; then
-      $CONFIG_HELPER --replace-section-entry "load_cell_probe" "# z_offset" "0.0" || exit $?
-    else
-      $CONFIG_HELPER --replace-section-entry "load_cell_probe" "z_offset" "0.0" || exit $?
     fi
 
     # the load cell probe is done at the zero reference position, cartotouch, cartographer and beacon already define it
@@ -1659,25 +1602,6 @@ function setup_cartotouch() {
 
         $CONFIG_HELPER --file cartotouch_macro.cfg --replace-section-entry "gcode_macro AXIS_TWIST_COMPENSATION_CALIBRATE" "variable_stop_start_camera" "True" || exit $?
         $CONFIG_HELPER --file cartotouch_macro.cfg --replace-section-entry "gcode_macro _CARTOGRAPHER_TOUCH" "variable_stop_start_camera" "True" || exit $?
-
-        # as we are referencing the included cartographer now we want to remove the included value
-        # from any previous installation
-        $CONFIG_HELPER --remove-section "scanner" || exit $?
-        $CONFIG_HELPER --add-section "scanner" || exit $?
-
-        scanner_touch_z_offset=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry scanner scanner_touch_z_offset)
-        if [ -n "$scanner_touch_z_offset" ]; then
-          $CONFIG_HELPER --replace-section-entry "scanner" "# scanner_touch_z_offset" "0.05" || exit $?
-        else
-          $CONFIG_HELPER --replace-section-entry "scanner" "scanner_touch_z_offset" "0.05" || exit $?
-        fi
-
-        scanner_mode=$($CONFIG_HELPER --ignore-missing --file /usr/data/pellcorp-overrides/printer.cfg.save_config --get-section-entry scanner mode)
-        if [ -n "$scanner_mode" ]; then
-            $CONFIG_HELPER --replace-section-entry "scanner" "# mode" "touch" || exit $?
-        else
-            $CONFIG_HELPER --replace-section-entry "scanner" "mode" "touch" || exit $?
-        fi
 
         echo "cartotouch-probe" >> /usr/data/pellcorp.done
         sync
@@ -1846,9 +1770,6 @@ function setup_btteddy() {
         cp /usr/data/pellcorp/config/btteddy_macro.cfg /usr/data/printer_data/config/ || exit $?
         $CONFIG_HELPER --add-include "btteddy_macro.cfg" || exit $?
 
-        $CONFIG_HELPER --remove-section "probe_eddy_current btt_eddy" || exit $?
-        $CONFIG_HELPER --add-section "probe_eddy_current btt_eddy" || exit $?
-
         # for rpi we don't need to turn the camera off
         $CONFIG_HELPER --file btteddy_macro.cfg --replace-section-entry "gcode_macro BTTEDDY_CURRENT_CALIBRATE" "variable_stop_start_camera" "True" || exit $?
 
@@ -1899,9 +1820,6 @@ function setup_eddyng() {
         $CONFIG_HELPER --add-include "eddyng_macro.cfg" || exit $?
 
         $CONFIG_HELPER --file eddyng_macro.cfg --replace-section-entry "gcode_macro _PROBE_EDDY_NG_TAP_HOME" "variable_stop_start_camera" "True" || exit $?
-
-        $CONFIG_HELPER --remove-section "probe_eddy_ng btt_eddy" || exit $?
-        $CONFIG_HELPER --add-section "probe_eddy_ng btt_eddy" || exit $?
 
         echo "eddyng-probe" >> /usr/data/pellcorp.done
         sync
