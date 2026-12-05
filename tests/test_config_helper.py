@@ -1,4 +1,7 @@
 import importlib.util
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -160,6 +163,93 @@ class ReplaceSectionValueTest(unittest.TestCase):
 
         self.assertTrue(updated)
         self.assert_z_offset_follows_section(updater)
+
+
+class CommentSectionEntryTest(unittest.TestCase):
+    def assert_commented_config(self, original, expected):
+        with tempfile.TemporaryDirectory() as directory:
+            config_file = Path(directory) / "probe.cfg"
+            config_file.write_text(original)
+            # Re-read the saved file on each run to catch duplicate comments.
+            for run in range(2):
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        str(CONFIG_HELPER_PATH),
+                        "--file", str(config_file),
+                        "--comment-section-entry", "probe", "z_offset", "0.0",
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(config_file.read_text(), expected, f"run {run + 1}")
+
+    def test_preserves_existing_commented_entry(self):
+        for comment in (
+            "# z_offset: 1.5",
+            "#z_offset: 1.5",
+            "  # Z_OFFSET : 1.5 # calibrated",
+            "; z_offset = 1.5",
+        ):
+            with self.subTest(comment=comment):
+                config = f"[probe]\n# Calibration\n{comment}\nspeed: 5\n\n"
+                self.assert_commented_config(config, config)
+
+    def test_removes_active_entry_when_comment_already_exists(self):
+        self.assert_commented_config(
+            "[probe]\n# z_offset: 1.5\nz_offset: 2.0\nspeed: 5\n\n",
+            "[probe]\n# z_offset: 1.5\nspeed: 5\n\n",
+        )
+
+    def test_adds_commented_default_once(self):
+        self.assert_commented_config("[probe]\n\n", "[probe]\n#z_offset: 0.0\n\n")
+
+    def test_comments_active_entry_in_place(self):
+        for entry in (
+            "z_offset: 0.0",
+            "z_offset: 2.0 # calibrated",
+            "Z_OFFSET = 1.5",
+        ):
+            with self.subTest(entry=entry):
+                prefix = "[probe]\npin: PA1\n# Calibration\n"
+                suffix = "\nspeed: 5\n\n"
+                self.assert_commented_config(
+                    prefix + entry + suffix,
+                    prefix + "#" + entry + suffix,
+                )
+
+    def test_comments_active_entry_without_trailing_newline(self):
+        self.assert_commented_config(
+            "[probe]\nz_offset: 2.0",
+            "[probe]\n#z_offset: 2.0",
+        )
+
+    def test_only_matches_exact_key_in_target_section(self):
+        config = (
+            "[other]\n# z_offset: 1.5\n\n"
+            "[probe]\n"
+            "# z_offset_adjustment: 1.5\n"
+            "# Set z_offset: after calibration\n"
+        )
+        self.assert_commented_config(
+            config,
+            config.replace("[probe]\n", "[probe]\n#z_offset: 0.0\n"),
+        )
+
+    def test_missing_section_is_unchanged(self):
+        config = "[other]\nz_offset: 1.5\n"
+        self.assert_commented_config(config, config)
+
+    def test_does_not_match_comment_inside_multiline_option(self):
+        config = "[probe]\nactivate_gcode:\n  # z_offset: 1.5\n  G4 P500\n\n"
+        self.assert_commented_config(
+            config, config.replace("[probe]\n", "[probe]\n#z_offset: 0.0\n")
+        )
+
+    def test_adds_comment_before_unterminated_option(self):
+        config = "[probe]\nspeed: 5"
+        self.assert_commented_config(config, "[probe]\n#z_offset: 0.0\nspeed: 5")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 # https://github.com/pyscaffold/configupdater
 #
 
-import optparse, os, sys
+import optparse, os, re, sys
 import os.path
 from configupdater import ConfigUpdater
 from configupdater.block import Comment, Space
@@ -94,6 +94,31 @@ def replace_section_value(updater, section_name, key, value):
                         section.structure.insert(len(section.structure) - 1, option)
                 return True
     return False
+
+
+def comment_section_value(updater, section_name, key, value):
+    section = updater.get_section(section_name, None)
+    if section is None:
+        return False
+
+    # Commented options are usually Comment blocks, so section.get() misses them.
+    pattern = re.compile(r'^\s*[#;]\s*' + re.escape(key) + r'\s*[:=]', re.IGNORECASE)
+    for block in section.structure:
+        # Indented comments can be parsed as options; skip multiline option bodies.
+        lines = block.lines if isinstance(block, Comment) else block.lines[:1]
+        if any(pattern.match(line) for line in lines):
+            return remove_section_value(updater, section_name, key)
+
+    current_value = section.get(key, None)
+    if current_value is not None:
+        index = current_value.container_idx
+        # The installer only comments single-line settings.
+        text = f'#{current_value.detach()}'
+    else:
+        index = 0
+        text = f'#{key}: {value.strip()}\n'
+    section.structure.insert(index, Comment(container=section).add_line(text))
+    return True
 
 
 # the section is everything in the square brackets
@@ -280,6 +305,7 @@ def main():
     opts.add_option("", "--plus", dest="plus", nargs=1, type="int")
     opts.add_option("", "--quiet", dest="quiet", default=False, action='store_true')
     opts.add_option("", "--replace-section-entry", dest="replace_section_entry", nargs=3, type="string")
+    opts.add_option("", "--comment-section-entry", dest="comment_section_entry", nargs=3, type="string")
     opts.add_option("", "--remove-include", dest="remove_include", nargs=1, type="string")
     opts.add_option("", "--add-include", dest="add_include", nargs=1, type="string")
     opts.add_option("", "--include-exists", dest="include_exists", nargs=1, type="string")
@@ -432,6 +458,8 @@ def main():
         update_display_name = replace_section_value(updater, macro, "display_name", options.add_macro[1])
         updated_icon = replace_section_value(updater, macro, "icon", options.add_macro[2])
         updated = added_macro or update_display_name or updated_icon
+    elif options.comment_section_entry:
+        updated = comment_section_value(updater, *options.comment_section_entry)
     elif options.replace_section_entry:
         updated = replace_section_value(updater, options.replace_section_entry[0], options.replace_section_entry[1], options.replace_section_entry[2])
     elif options.remove_include:

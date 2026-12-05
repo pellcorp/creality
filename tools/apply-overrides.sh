@@ -172,7 +172,7 @@ apply_overrides() {
         # we want to apply the save config last
         if [ -f $overrides_dir/printer.cfg.save_config ]; then
             # if the printer.cfg already has SAVE_CONFIG skip applying it again
-            if ! grep -q "#*# <---------------------- SAVE_CONFIG ---------------------->" $BASEDIR/printer_data/config/printer.cfg ; then
+            if ! grep -q "#*# <---------------------- SAVE_CONFIG ---------------------->" $BASEDIR/printer_data/config/printer.cfg; then
                 echo
                 echo "INFO: Applying save config state to $BASEDIR/printer_data/config/printer.cfg"
                 echo "" >> $BASEDIR/printer_data/config/printer.cfg
