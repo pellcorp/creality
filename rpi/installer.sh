@@ -426,6 +426,7 @@ function setup_bltouch() {
           # for bltouch probe deploy issues occur with safe z at 3
           $CONFIG_HELPER --file homing.cfg --replace-section-entry "gcode_macro _HOMING_PARAMS" "variable_safe_z" "5" || exit $?
         fi
+        $CONFIG_HELPER --replace-section-entry "safe_z_home" "z_hop" 5
 
         # need to add a empty bltouch section for baby stepping to work
         $CONFIG_HELPER --remove-section "bltouch" || exit $?
