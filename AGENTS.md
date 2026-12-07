@@ -2,7 +2,7 @@
 
 - **Match the file you're in** — `k1/installer.sh` declares `function name() {` and the scripts in
    `tools/` use `name() {`. Indentation is 4 spaces in most files and 2 in some.
-- **`k1/` and `tools/` are `sh`, `rpi/` is `bash`** — keep each script's shebang.
+- **Keep each script's shebang** — some scripts are `sh` and some are `bash`, in every folder.
 - **Find the base directory the way the other scripts do** — scripts in `tools/` run on both the
    printer and a Pi.
 
@@ -88,7 +88,8 @@
      RESPOND TYPE=error MSG='Not available while printing'
    {% endif %}
    ```
-- **No `/usr/data` paths in `config/`** — those files are shared with the Pi. Use `$HOME`.
+- **No `/usr/data` paths in `config/`** — those files are shared with the Pi. Use `~` in Klipper
+   settings such as `[virtual_sdcard]`. `$HOME` only works in `gcode_shell_command`.
 - **Existing installs keep working after an update** — a change to the config layout needs a
    `fixup_*` or `fix_*` step that repairs older installs.
 - **New Python code needs tests** — follow the Unit Test Rules below.
@@ -119,8 +120,8 @@
    self.assertFalse(updater.has_section("missing"))
    ```
 - **Test around `SAVE_CONFIG`** — new sections and values must land above it.
-- **Syntax-check shell scripts** — they have no test suite. Run `sh -n` on `k1/` and `tools/`
-   scripts and `bash -n` on `rpi/` scripts.
+- **Syntax-check shell scripts** — they have no test suite. Use the shell named in the script's
+   first line: `sh -n` for `sh`, `bash -n` for `bash`.
 
 # Pull Request Rules
 

@@ -10,7 +10,7 @@ Regardless of whether the code is written by you or by an AI, it still has to me
 
 - Relevant tests must pass. See [Running Tests](readme.md#running-tests).
 - New Python code in `tools/` should come with tests in `tests/`.
-- Shell scripts and config macros have no test suite. Run `sh -n`, `bash -n` or `python3 -m py_compile` on what you changed and read the logic through. A syntax check on your computer doesn't prove the script works on the printer's shell, so test it on a printer where you can.
+- Shell scripts and config macros have no test suite. Check a script with `sh -n` or `bash -n`, matching its first line, and Python with `python3 -m py_compile`. None of these checks a config macro, so read it through and test it on a printer. A syntax check on your computer doesn't prove a script works on the printer's shell either.
 - Match the style of the code around your change.
 
 > [!WARNING]
@@ -23,7 +23,8 @@ When it comes to interacting with the project (PR descriptions, code review repl
 Please do not:
 
 - Paste a reviewer's comment back into an AI and post the raw output as your reply.
-- Generate issue or PR descriptions wholesale from AI without reading and editing them yourself.
+- Have AI write your PR description.
+- Generate issue descriptions wholesale from AI without reading and editing them yourself.
 - Use AI to argue with maintainers on your behalf.
 - Have AI make the commits for you, or add `Co-Authored-By`, `Signed-off-by` or "Generated with" lines naming an AI.
 
