@@ -2612,9 +2612,8 @@ install_config_updater
               echo "INFO: Preparing a base printer.factory.cfg from the stock printer.cfg (this might take a while) ..."
               cleanup_base_factory_printer_cfg
           else
-            echo "WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING"
-            echo "WARNING: No pristine factory printer.cfg available - config overrides are disabled!"
-            echo "WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING"
+            echo "FATAL: No pristine factory printer.cfg available - aborting ${mode}!"
+            exit 1 # this is fatal
           fi
       elif [ -f /usr/data/pellcorp.done ] && [ -f /usr/data/pellcorp-backups/printer.factory.cfg ]; then
         # for an existing installation where the printer.factory.cfg has not been pre-cleaned we do it once
@@ -2665,25 +2664,21 @@ install_config_updater
       echo
     fi
 
-    if [ "$skip_overrides" = "true" ]; then
-        echo "INFO: Configuration overrides will not be saved or applied"
-    fi
-
     if [ "$mode" = "reinstall" ] || [ "$mode" = "update" ]; then
-        if [ "$skip_overrides" != "true" ]; then
-            if [ -f /usr/data/pellcorp-backups/printer.cfg ]; then
-              /usr/data/pellcorp/tools/config-overrides.sh
-            elif [ -f /usr/data/pellcorp.done ]; then # for a factory reset this warning is superfluous
-              echo "WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING"
-              echo "WARNING: No /usr/data/pellcorp-backups/printer.cfg - config overrides won't be generated!"
-              echo "WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING"
-            fi
+        if [ ! -f /usr/data/pellcorp-backups/printer.cfg ]; then
+         echo "FATAL: No pristine printer.cfg - aborting $mode!"
+         exit 1
         fi
 
-        if [ -f /usr/data/pellcorp.done ]; then
-          rm /usr/data/pellcorp.done
+        if [ ! -f /usr/data/pellcorp-backups/printer.factory.cfg ]; then
+          echo "FATAL: No pristine factory printer.cfg - aborting $mode!"
+          exit 1
         fi
-        
+
+        if [ "$skip_overrides" != "true" ]; then
+            /usr/data/pellcorp/tools/config-overrides.sh
+        fi
+
         # cleanup loadcells z-offset config if it was enabled
         if [ "$probe_switch" = "true" ] && [ -f /usr/data/pellcorp-overrides/printer.cfg ]; then
           $CONFIG_HELPER --file /usr/data/pellcorp-overrides/printer.cfg --remove-include "loadcells_zoffset.cfg" || exit $?
@@ -2703,18 +2698,19 @@ install_config_updater
     if [ -f /usr/data/pellcorp-backups/printer.factory.cfg ]; then
         cp /usr/data/pellcorp-backups/printer.factory.cfg /usr/data/printer_data/config/printer.cfg
         sed -i "1s/^/# Modified by Simple AF ${TIMESTAMP}\n/" /usr/data/printer_data/config/printer.cfg
-    elif [ "$mode" = "update" ]; then
-        echo "ERROR: Update mode is not available as pristine printer.factory.cfg is missing"
-        exit 1
     fi
 
-    if [ ! -f /usr/data/pellcorp.done ]; then
-        # we need a flag to know what mount we are using
-        if [ -n "$mount" ]; then
-            echo "mount=$mount" > /usr/data/pellcorp.done
-        elif [ -n "$install_mount" ]; then
-            echo "mount=$install_mount" > /usr/data/pellcorp.done
-        fi
+    if [ -f /usr/data/pellcorp.done ]; then
+      rm /usr/data/pellcorp.done
+    fi
+
+    # we need a flag to know what mount we are using
+    if [ -n "$mount" ]; then
+      echo "mount=$mount" > /usr/data/pellcorp.done
+    elif [ -n "$install_mount" ]; then
+      echo "mount=$install_mount" > /usr/data/pellcorp.done
+    else
+      touch /usr/data/pellcorp.done
     fi
 
     # create a directory for pngs to go
@@ -2725,7 +2721,6 @@ install_config_updater
     # lets make sure we are not stranded in some repo dir
     cd /root
 
-    touch /usr/data/pellcorp.done
     sync
 
     install_packages $mode
