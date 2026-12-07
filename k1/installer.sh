@@ -1425,6 +1425,7 @@ function setup_bltouch() {
 
         # for bltouch probe deploy issues occur with safe z at 3
         $CONFIG_HELPER --file homing.cfg --replace-section-entry "gcode_macro _HOMING_PARAMS" "variable_safe_z" "5" || exit $?
+        $CONFIG_HELPER --replace-section-entry "safe_z_home" "z_hop" 5
 
         # need to add a empty bltouch section for baby stepping to work
         $CONFIG_HELPER --remove-section "bltouch" || exit $?
@@ -2284,6 +2285,8 @@ if [ -f /usr/data/pellcorp.done ]; then
     PELLCORP_UPDATED_SHA=$(cat /usr/data/pellcorp.done | grep "installed_sha" | awk -F '=' '{print $2}')
 fi
 
+install_config_updater
+
 {
     # figure out what existing probe if any is being used
     probe=
@@ -2642,8 +2645,6 @@ fi
             exit 1
         fi
     fi
-
-    install_config_updater
 
     echo
     echo "INFO: Backing up existing configuration ..."
