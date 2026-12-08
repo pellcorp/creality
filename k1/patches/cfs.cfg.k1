@@ -1,0 +1,16 @@
+[gcode_macro _AFC_CUT_TIP_VARS]
+variable_pin_loc_xy: 42, 218.5
+variable_cut_move_dist: 8.5
+variable_safe_loc_y: 212
+
+[gcode_macro _AFC_POOP_VARS]
+variable_purge_loc_xy: 148.0, 225.3
+variable_safe_loc_y: 212
+
+[gcode_macro _AFC_BRUSH_VARS]
+variable_brush_loc: 167, 226, -1
+variable_safe_loc_y: 212
+
+[gcode_macro _AFC_PARK_VARS]
+variable_park_loc_xy: 148.0, 225.3
+variable_safe_loc_y: 212
