@@ -20,6 +20,16 @@ if [ ! -f $PATCHES/cfs.cfg.${model} ]; then
     exit 1
 fi
 
+probe=$(grep "\-probe" /usr/data/pellcorp.done 2> /dev/null | awk -F '-' '{print $1}')
+if [ "$probe" != "loadcells" ]; then
+    # a probe behind the nozzle has a y_offset which is larger than its x_offset
+    if [ -f $CONFIG_DIR/${probe}.cfg ] && awk -F '[:=]' '/^x_offset/{x=$2+0} /^y_offset/{y=$2+0} END{if (x<0) x=-x; exit !(y>x)}' $CONFIG_DIR/${probe}.cfg; then
+        echo "ERROR: AFC is not supported with a rear mounted probe"
+        exit 1
+    fi
+    echo "WARN: AFC was made and tested with load cells, please watch your printer and tweak as needed"
+fi
+
 if [ ! -d $AFC_DIR/.git ]; then
     echo "INFO: Installing AFC ..."
     git clone --branch main https://github.com/AFCProject/AFC-Klipper-Add-On.git $AFC_DIR || exit $?
