@@ -26,13 +26,13 @@ if [ ! -d $AFC_DIR/.git ]; then
 fi
 ln -sf $AFC_DIR/ /root
 
-if [ ! -f $CONFIG_DIR/AFC/AFC_CFS_1.cfg ]; then
+if [ ! -f $CONFIG_DIR/AFC/AFC_Hardware.cfg ]; then
     echo
-    echo "INFO: Starting the AFC installer, choose Creality CFS and quit when it is done"
+    echo "INFO: Starting the AFC installer, choose your unit and quit when it is done"
     $AFC_DIR/install-afc.sh -b main -k /usr/data/klipper -m $CONFIG_DIR/moonraker.conf -y /usr/share/klippy-env/bin -p $CONFIG_DIR || exit $?
 
-    if [ ! -f $CONFIG_DIR/AFC/AFC_CFS_1.cfg ]; then
-        echo "ERROR: The Creality CFS unit was not installed"
+    if [ ! -f $CONFIG_DIR/AFC/AFC_Hardware.cfg ]; then
+        echo "ERROR: No AFC unit was installed"
         exit 1
     fi
 fi
@@ -42,6 +42,13 @@ echo "INFO: Setting up CFS ..."
 for file in AFC.cfg AFC_Hardware.cfg AFC_Macro_Vars.cfg; do
     $CONFIG_HELPER --file $CONFIG_DIR/AFC/$file --overrides $PATCHES/cfs.cfg --quiet || exit $?
     $CONFIG_HELPER --file $CONFIG_DIR/AFC/$file --overrides $PATCHES/cfs.cfg.${model} --quiet || exit $?
+done
+
+# a unit file is named after the AFC unit it is for, and is applied to each config which has one
+for unit in $PATCHES/units/*.cfg; do
+    for file in $(grep -l "^\[$(basename $unit .cfg) " $CONFIG_DIR/AFC/*.cfg); do
+        $CONFIG_HELPER --file $file --overrides $unit --quiet || exit $?
+    done
 done
 cp $PATCHES/custom.cfg $CONFIG_DIR/AFC/custom.cfg || exit $?
 
