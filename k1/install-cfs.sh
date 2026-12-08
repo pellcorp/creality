@@ -20,6 +20,19 @@ if [ ! -f $PATCHES/cfs.cfg.${model} ]; then
     exit 1
 fi
 
+cutter_y=$(awk -F '[:,]' '/^variable_pin_loc_xy/{y=$3} /^variable_cut_move_dist/{d=$2} END{print y+d}' $PATCHES/cfs.cfg.${model})
+y_max=$($CONFIG_HELPER --file $CONFIG_DIR/printer.cfg --get-section-entry "stepper_y" "position_max")
+# these are the Y maximums of the pellcorp firmware configs, which get raised to the CFS firmware ones
+cfs_y_max=
+case "$model:$y_max" in
+    k1:226 | k1:227) cfs_y_max=227.5 ;;
+    k1m:306) cfs_y_max=307.5 ;;
+esac
+if awk -v max="${cfs_y_max:-$y_max}" -v cutter="$cutter_y" 'BEGIN{exit !(max < cutter)}'; then
+    echo "ERROR: AFC is not supported, your toolhead cannot reach the cutter"
+    exit 1
+fi
+
 probe=$(grep "\-probe" /usr/data/pellcorp.done 2> /dev/null | awk -F '-' '{print $1}')
 if [ "$probe" != "loadcells" ]; then
     # a probe behind the nozzle has a y_offset which is larger than its x_offset
@@ -27,7 +40,7 @@ if [ "$probe" != "loadcells" ]; then
         echo "ERROR: AFC is not supported with a rear mounted probe"
         exit 1
     fi
-    echo "WARN: AFC was made and tested with load cells, please watch your printer and tweak as needed"
+    echo "WARN: AFC was made and tested with load cells, please watch your printer"
 fi
 
 if [ ! -d $AFC_DIR/.git ]; then
@@ -52,6 +65,9 @@ if ! afc_installed; then
 fi
 
 echo "INFO: Setting up CFS ..."
+if [ -n "$cfs_y_max" ]; then
+    $CONFIG_HELPER --file $CONFIG_DIR/printer.cfg --replace-section-entry "stepper_y" "position_max" "$cfs_y_max" || exit $?
+fi
 # --overrides only changes the sections which each file already has
 for file in AFC.cfg AFC_Hardware.cfg AFC_Macro_Vars.cfg; do
     $CONFIG_HELPER --file $CONFIG_DIR/AFC/$file --overrides $PATCHES/cfs.cfg --quiet || exit $?
