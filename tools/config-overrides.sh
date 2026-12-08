@@ -279,6 +279,12 @@ else
   # we want the printer.cfg to be done last
   override_file printer.cfg
 
+  if [ -d $BASEDIR/printer_data/config/AFC ]; then
+    echo "INFO: Backing up $BASEDIR/printer_data/config/AFC ..."
+    rm -rf $BASEDIR/pellcorp-overrides/AFC
+    cp -r $BASEDIR/printer_data/config/AFC $BASEDIR/pellcorp-overrides/ || exit $?
+  fi
+
   if [ "$CONFIG_TYPE" = "rpi" ]; then
     # this is a special case
     override_file moonraker.asvc

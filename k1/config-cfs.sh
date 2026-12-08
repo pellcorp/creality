@@ -1,0 +1,54 @@
+#!/bin/sh
+
+CONFIG_HELPER="/usr/data/pellcorp/tools/config-helper.py"
+PATCHES=/usr/data/pellcorp/k1/patches
+CONFIG_DIR=/usr/data/printer_data/config
+AFC_DIR=/usr/data/AFC-Klipper-Add-On
+
+MODEL=$(/usr/bin/get_sn_mac.sh model)
+model=
+if [ "$MODEL" = "CR-K1" ] || [ "$MODEL" = "K1C" ] || [ "$MODEL" = "K1 SE" ]; then
+    model=k1
+elif [ "$MODEL" = "CR-K1 Max" ]; then
+    model=k1m
+elif [ "$MODEL" = "Nebula Pad" ] && [ -f /usr/data/pellcorp-backups/printer.factory.cfg ]; then
+    model=$(grep MODEL: /usr/data/pellcorp-backups/printer.factory.cfg | awk -F ':' '{print $2}')
+fi
+
+if [ ! -f $PATCHES/cfs.cfg.${model} ]; then
+    echo "ERROR: CFS is not supported for your printer ($MODEL)"
+    exit 1
+fi
+
+if [ ! -d $AFC_DIR/.git ]; then
+    echo "INFO: Installing AFC ..."
+    git clone --branch main https://github.com/AFCProject/AFC-Klipper-Add-On.git $AFC_DIR || exit $?
+fi
+ln -sf $AFC_DIR/ /root
+
+if [ ! -f $CONFIG_DIR/AFC/AFC_CFS_1.cfg ]; then
+    echo
+    echo "INFO: Starting the AFC installer, choose Creality CFS and quit when it is done"
+    $AFC_DIR/install-afc.sh -b main -k /usr/data/klipper -m $CONFIG_DIR/moonraker.conf -y /usr/share/klippy-env/bin -p $CONFIG_DIR || exit $?
+
+    if [ ! -f $CONFIG_DIR/AFC/AFC_CFS_1.cfg ]; then
+        echo "ERROR: The Creality CFS unit was not installed"
+        exit 1
+    fi
+fi
+
+echo "INFO: Setting up CFS ..."
+# --overrides only changes the sections which each file already has
+for file in AFC.cfg AFC_Hardware.cfg AFC_Macro_Vars.cfg; do
+    $CONFIG_HELPER --file $CONFIG_DIR/AFC/$file --overrides $PATCHES/cfs.cfg --quiet || exit $?
+    $CONFIG_HELPER --file $CONFIG_DIR/AFC/$file --overrides $PATCHES/cfs.cfg.${model} --quiet || exit $?
+done
+cp $PATCHES/custom.cfg $CONFIG_DIR/AFC/custom.cfg || exit $?
+
+if [ -f $CONFIG_DIR/loadcells_wipe.cfg ]; then
+    $CONFIG_HELPER --file loadcells_wipe.cfg --replace-section-entry "gcode_macro _LOAD_CELL_WIPE_VARIABLES" "variable_cfs" "True" || exit $?
+fi
+sync
+
+echo "INFO: Restarting Kalico ..."
+sudo systemctl restart klipper

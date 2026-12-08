@@ -202,6 +202,12 @@ apply_overrides() {
       return_status=1
     done
 
+    if [ -d $overrides_dir/AFC ]; then
+      echo "INFO: Restoring $BASEDIR/printer_data/config/AFC ..."
+      cp -r $overrides_dir/AFC $BASEDIR/printer_data/config/ || exit $?
+      return_status=1
+    fi
+
     if [ -f $overrides_dir/moonraker.asvc ]; then
       echo "INFO: Applied additions to $BASEDIR/printer_data/moonraker.asvc"
       cat $overrides_dir/moonraker.asvc >> $BASEDIR/printer_data/moonraker.asvc
