@@ -21,7 +21,7 @@ if [ ! -f $PATCHES/cfs.cfg.${model} ]; then
 fi
 
 cutter_y=$(awk -F '[:,]' '/^variable_pin_loc_xy/{y=$3} /^variable_cut_move_dist/{d=$2} END{print y+d}' $PATCHES/cfs.cfg.${model})
-y_max=$($CONFIG_HELPER --file $CONFIG_DIR/printer.cfg --get-section-entry "stepper_y" "position_max")
+y_max=$($CONFIG_HELPER --file $CONFIG_DIR/printer.cfg --get-section-entry "stepper_y" "position_max" | awk '{printf "%g", $1}')
 # these are the Y maximums of the pellcorp firmware configs, which get raised to the CFS firmware ones
 cfs_y_max=
 case "$model:$y_max" in
