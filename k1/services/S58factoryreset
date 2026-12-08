@@ -68,12 +68,6 @@ factory_reset() {
     # for some reason sometimes /opt directory is present
     [ -d /opt ] && rm -rf /opt
     /bin/sync >/dev/null 2>&1
-
-    echo "INFO: Factory reset was executed successfully, the printer will restart..."
-    /etc/init.d/rcK >/dev/null 2>&1
-    /bin/sync >/dev/null 2>&1
-    /sbin/swapoff -a >/dev/null 2>&1
-    /sbin/reboot -f >/dev/null 2>&1
 }
 
 case "$1" in
@@ -94,6 +88,12 @@ case "$1" in
           umount $MOUNT_DEVICE
 
           factory_reset
+          
+          # an automated factory reset needs to automatically reboot
+          /etc/init.d/rcK >/dev/null 2>&1
+          /bin/sync >/dev/null 2>&1
+          /sbin/swapoff -a >/dev/null 2>&1
+          /sbin/reboot -f >/dev/null 2>&1
       else
           echo "INFO: No 'emergency_factory_reset' file found on the USB drive!"
           exit 1
@@ -114,6 +114,18 @@ case "$1" in
 
         echo "INFO: Executing factory reset..."
         factory_reset
+
+        echo "POWER CYCLE YOUR PRINTER"
+        # display the power cycle your printer image so people know what they need to do
+        if [ -d /usr/data/pellcorp/k1/ ]; then
+          board=$(/usr/bin/get_sn_mac.sh board)
+          if [ "$board" = "NEBULA V1.0.0.1" ]; then
+            cmd_jpeg_display /usr/data/pellcorp/k1/restart-nebula.jpg &
+          else
+            cmd_jpeg_display /usr/data/pellcorp/k1/restart.jpg &
+          fi
+        fi
+        exit
     ;;
     *)
         echo "Usage: $0 {start|reset}"
