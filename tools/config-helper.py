@@ -66,6 +66,30 @@ def replace_section_multiline_value(updater, section_name, key, lines):
     return False
 
 
+def _replace_commented_section_value(section, key, value):
+    pattern = re.compile(r'^[ \t]*#[ \t]*' + re.escape(key) + r'[ \t]*:', re.IGNORECASE)
+    for block in section.structure:
+        # Only standalone comments are entries; skip multiline option bodies.
+        if not isinstance(block, Comment):
+            continue
+        for index, line in enumerate(block.lines):
+            if not pattern.match(line):
+                continue
+
+            # Split a comment block to keep surrounding comments in place.
+            if index:
+                before = Comment(container=section)
+                for before_line in block.lines[:index]:
+                    before.add_line(before_line)
+                section.structure.insert(block.container_idx, before)
+            block.add_before.option(key, f' {value.strip()}')
+            block.lines[:] = block.lines[index + 1:]
+            if not block.lines:
+                block.detach()
+            return True
+    return False
+
+
 def replace_section_value(updater, section_name, key, value):
     if updater.has_section(section_name):
         section = updater.get_section(section_name, None)
@@ -78,6 +102,8 @@ def replace_section_value(updater, section_name, key, value):
                     section[key] = f' {value.strip()}'
                     return True
             else:
+                if _replace_commented_section_value(section, key, value):
+                    return True
                 # special a-type personality changes
                 if key == 'gear_ratio' and 'rotation_distance' in section:
                     rotation_distance = section.get('rotation_distance', None)
