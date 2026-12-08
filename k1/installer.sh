@@ -2446,6 +2446,22 @@ install_config_updater
       echo "INFO: Model is $model"
     fi
 
+    # FIXME - until such time as we can get access to stock firmware bins for the bed, mcu and nozzle for the Ender 5 Max
+    # we need this scary warning here so new users go into this informed this is currently a one way street, there is no
+    # going back at least for now
+    if [ "$MODEL" = "F004" ] && [ -z "$PELLCORP_UPDATED_SHA" ] && [ "$mode" = "install" ] && [ "$force" != "true" ]; then
+      echo
+      echo "WARNING: Installation of Simple AF on Ender 5 Max aborted!"
+      echo
+      echo "Unfortunately Creality did not ship stock firmware bins that can be reflashed if you want"
+      echo "to either switch to stock or factory reset to stock!"
+      echo
+      echo "If you wish to process add --force to the installation command line, understanding that currently"
+      echo "you will NOT be able to reset your printer back to stock firmware!"
+      echo
+      exit 1
+    fi
+
     if [ -n "$PELLCORP_UPDATED_SHA" ]; then
         if [ "$mode" = "install" ]; then
             echo
