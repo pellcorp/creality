@@ -26,12 +26,16 @@ if [ ! -d $AFC_DIR/.git ]; then
 fi
 ln -sf $AFC_DIR/ /root
 
-if [ ! -f $CONFIG_DIR/AFC/AFC_Hardware.cfg ]; then
+afc_installed() {
+    [ -e /usr/data/klipper/klippy/extras/AFC.py ] && grep -qsE "^\[AFC_(stepper|lane) " $CONFIG_DIR/AFC/*.cfg
+}
+
+if ! afc_installed; then
     echo
     echo "INFO: Starting the AFC installer, choose your unit and quit when it is done"
     $AFC_DIR/install-afc.sh -b main -k /usr/data/klipper -m $CONFIG_DIR/moonraker.conf -y /usr/share/klippy-env/bin -p $CONFIG_DIR || exit $?
 
-    if [ ! -f $CONFIG_DIR/AFC/AFC_Hardware.cfg ]; then
+    if ! afc_installed; then
         echo "ERROR: No AFC unit was installed"
         exit 1
     fi
