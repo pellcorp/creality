@@ -47,7 +47,11 @@ while true; do
     elif [ "$1" = "--restore" ]; then
         shift
         mode=restore
-        restore=$(echo $1 | sed 's/backup-//g' | sed 's/.tar.gz//g')
+        if [ "$1" = "backup-latest.tar.gz" ]; then
+          restore=backup-latest.tar.gz
+        else
+          restore=$(echo $1 | sed 's/backup-//g' | sed 's/.tar.gz//g')
+        fi
         shift
 
         if [ "$restore" = "latest" ]; then
@@ -59,7 +63,10 @@ while true; do
             fi
         fi
 
-        restore="backup-${restore}.tar.gz"
+        if [ ! -f $BASEDIR/backups/$restore ]; then
+          restore="backup-${restore}.tar.gz"
+        fi
+
         if [ ! -f $BASEDIR/backups/$restore ]; then
             echo "ERROR: Backup $BASEDIR/backups/$restore not found!"
             exit 1
