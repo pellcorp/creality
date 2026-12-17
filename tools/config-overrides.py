@@ -4,21 +4,21 @@
 # https://github.com/pyscaffold/configupdater
 #
 
-import io, os
+import io, os, re
 from configupdater import ConfigUpdater
 import argparse
 
 PROBE_CFG_FILES = ('cartographer.cfg', 'cartotouch.cfg', 'beacon.cfg', 'btteddy.cfg', 'eddyng.cfg', 'microprobe.cfg', 'klicky.cfg', 'bltouch.cfg')
 
+def strip_inline_comment(value):
+    # like klipper a # is always a comment but a ; is only a comment after whitespace
+    return re.split(r'#|(?:^|\s);', value, maxsplit=1)[0].strip()
+
+
 def comparable_value(option):
-    value = option.value
     if len(option.lines) > 1:
-        return value
-    if '#' in value:
-        return value.split('#', 1)[0].strip()
-    elif ';' in value:
-        return value.split(';', 1)[0].strip()
-    return value.strip()
+        return option.value
+    return strip_inline_comment(option.value)
 
 
 def main():
@@ -111,13 +111,7 @@ def main():
                             overrides[section_name][key] = ''
                             overrides[section_name][key].set_values(lines, indent='', separator='')
                         else:
-                            value = value.value
-                            if '#' in value:
-                                value = value.split('#', 1)[0].strip()
-                            elif ';' in value:
-                                value = value.split(';', 1)[0].strip()
-                            else:
-                                value = value.strip()
+                            value = strip_inline_comment(value.value)
                             overrides[section_name][key] = f' {value}'
                     update_overrides = True
 
@@ -186,13 +180,7 @@ def main():
                             overrides[section_name][key] = ''
                             overrides[section_name][key].set_values(lines, indent='', separator='')
                         else:
-                            value = updated_value.value
-                            if '#' in value:
-                                value = value.split('#', 1)[0].strip()
-                            elif ';' in value:
-                                value = value.split(';', 1)[0].strip()
-                            else:
-                                value = value.strip()
+                            value = strip_inline_comment(updated_value.value)
                             overrides[section_name][key] = f' {value}'
                         update_overrides = True
 
