@@ -4,11 +4,22 @@
 # https://github.com/pyscaffold/configupdater
 #
 
-import io, os
+import io, os, re
 from configupdater import ConfigUpdater
 import argparse
 
 PROBE_CFG_FILES = ('cartographer.cfg', 'cartotouch.cfg', 'beacon.cfg', 'btteddy.cfg', 'eddyng.cfg', 'microprobe.cfg', 'klicky.cfg', 'bltouch.cfg')
+
+def strip_inline_comment(value):
+    # like klipper a # is always a comment but a ; is only a comment after whitespace
+    return re.split(r'#|(?:^|\s);', value, maxsplit=1)[0].strip()
+
+
+def comparable_value(option):
+    if len(option.lines) > 1:
+        return option.value
+    return strip_inline_comment(option.value)
+
 
 def main():
     parser = argparse.ArgumentParser(description='Pellcorp Config Overrides')
@@ -100,13 +111,7 @@ def main():
                             overrides[section_name][key] = ''
                             overrides[section_name][key].set_values(lines, indent='', separator='')
                         else:
-                            value = value.value
-                            if '#' in value:
-                                value = value.split('#', 1)[0].strip()
-                            elif ';' in value:
-                                value = value.split(';', 1)[0].strip()
-                            else:
-                                value = value.strip()
+                            value = strip_inline_comment(value.value)
                             overrides[section_name][key] = f' {value}'
                     update_overrides = True
 
@@ -161,7 +166,7 @@ def main():
 
                 # do not add a new value that was missing from original unless this is for printer.cfg, fan_control.cfg, specific probe .cfg or the special is_non_critical field
                 if original_value or printer_cfg or fan_control or probe_cfg or key == 'is_non_critical':
-                    if (not original_value and updated_value and updated_value.value) or (original_value and original_value.value and updated_value and updated_value.value and original_value.value != updated_value.value):
+                    if (not original_value and updated_value and updated_value.value) or (original_value and original_value.value and updated_value and updated_value.value and comparable_value(original_value) != comparable_value(updated_value)):
                         if not overrides.has_section(section_name):
                             if len(overrides.sections()) > 0:
                                 overrides[overrides.sections()[-1]].add_after.space().section(section_name)
@@ -175,13 +180,7 @@ def main():
                             overrides[section_name][key] = ''
                             overrides[section_name][key].set_values(lines, indent='', separator='')
                         else:
-                            value = updated_value.value
-                            if '#' in value:
-                                value = value.split('#', 1)[0].strip()
-                            elif ';' in value:
-                                value = value.split(';', 1)[0].strip()
-                            else:
-                                value = value.strip()
+                            value = strip_inline_comment(updated_value.value)
                             overrides[section_name][key] = f' {value}'
                         update_overrides = True
 

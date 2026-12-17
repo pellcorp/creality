@@ -72,10 +72,14 @@ def replace_section_value(updater, section_name, key, value):
         if section is not None:
             current_value = section.get(key, None)
             if current_value:
-                if key in section and current_value.value != value:
+                comment = None
+                if 'gcode_macro' in section_name and key.startswith('variable_') and '#' not in value and len(current_value.lines) == 1:
+                    comment = re.search(r'[ \t]+#.*$', current_value.value.rstrip())
+                existing_value = current_value.value[:comment.start()].strip() if comment else current_value.value
+                if key in section and existing_value != (value.strip() if comment else value):
                     # note there is a single space prefixed which seems to
                     # be the general format of the creality printer config files
-                    section[key] = f' {value.strip()}'
+                    section[key] = f' {value.strip()}{comment.group(0) if comment else ""}'
                     return True
             else:
                 # special a-type personality changes

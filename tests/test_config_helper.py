@@ -147,6 +147,32 @@ class ReplaceSectionValueTest(unittest.TestCase):
             "[load_cell_probe]\nz_offset: 0.0\nreference_tare_counts: -100101\n\n",
         )
 
+    def test_keeps_inline_comment_when_replacing_macro_variable(self):
+        updater = self.updater(
+            "[gcode_macro _HOMING_PARAMS]\nvariable_home_x: 150    # X position\ngcode:\n"
+        )
+
+        updated = config_helper.replace_section_value(
+            updater, "gcode_macro _HOMING_PARAMS", "variable_home_x", "110"
+        )
+
+        self.assertTrue(updated)
+        self.assertEqual(
+            str(updater),
+            "[gcode_macro _HOMING_PARAMS]\nvariable_home_x: 110    # X position\ngcode:\n",
+        )
+
+    def test_does_not_rewrite_macro_variable_when_only_the_comment_differs(self):
+        original = "[gcode_macro _HOMING_PARAMS]\nvariable_home_x: 150    # X position\ngcode:\n"
+        updater = self.updater(original)
+
+        updated = config_helper.replace_section_value(
+            updater, "gcode_macro _HOMING_PARAMS", "variable_home_x", "150"
+        )
+
+        self.assertFalse(updated)
+        self.assertEqual(str(updater), original)
+
     def test_handles_trailing_space_with_incorrect_container(self):
         updater = self.updater("[load_cell_probe]\n\n")
         section = updater["load_cell_probe"]
