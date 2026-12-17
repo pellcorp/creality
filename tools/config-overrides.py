@@ -10,6 +10,17 @@ import argparse
 
 PROBE_CFG_FILES = ('cartographer.cfg', 'cartotouch.cfg', 'beacon.cfg', 'btteddy.cfg', 'eddyng.cfg', 'microprobe.cfg', 'klicky.cfg', 'bltouch.cfg')
 
+def comparable_value(option):
+    value = option.value
+    if len(option.lines) > 1:
+        return value
+    if '#' in value:
+        return value.split('#', 1)[0].strip()
+    elif ';' in value:
+        return value.split(';', 1)[0].strip()
+    return value.strip()
+
+
 def main():
     parser = argparse.ArgumentParser(description='Pellcorp Config Overrides')
     parser.add_argument("-o", "--original", type=str, required=True)
@@ -161,7 +172,7 @@ def main():
 
                 # do not add a new value that was missing from original unless this is for printer.cfg, fan_control.cfg, specific probe .cfg or the special is_non_critical field
                 if original_value or printer_cfg or fan_control or probe_cfg or key == 'is_non_critical':
-                    if (not original_value and updated_value and updated_value.value) or (original_value and original_value.value and updated_value and updated_value.value and original_value.value != updated_value.value):
+                    if (not original_value and updated_value and updated_value.value) or (original_value and original_value.value and updated_value and updated_value.value and comparable_value(original_value) != comparable_value(updated_value)):
                         if not overrides.has_section(section_name):
                             if len(overrides.sections()) > 0:
                                 overrides[overrides.sections()[-1]].add_after.space().section(section_name)
