@@ -2131,6 +2131,14 @@ elif [ "$1" = "--kalico" ] && [ "$#" -eq 1 ]; then
 
     update_klipper || exit $?
     exit 0
+elif [ "$1" = "--afc" ] && [ "$#" -eq 1 ]; then
+    if [ ! -f /usr/data/pellcorp.done ]; then
+      echo "ERROR: No installation found"
+      exit 1
+    fi
+
+    /usr/data/pellcorp/k1/install-cfs.sh
+    exit $?
 elif [ "$1" = "--loadcells-zoffset" ]; then
     if [ ! -f /usr/data/pellcorp.done ]; then
       echo "ERROR: No installation found - try putting $1 last on the command line if this is a new install!"
@@ -2250,6 +2258,7 @@ install_config_updater
     probe_switch=false
     old_probe=
     mount=
+    afc=false
 
     loadcells_zoffset_specified=false
     loadcells_zoffset=false
@@ -2273,6 +2282,9 @@ install_config_updater
             fi
         elif [ "$1" = "--kalico" ]; then
             klipper_fork=kalico
+            shift
+        elif [ "$1" = "--afc" ]; then
+            afc=true
             shift
         elif [ "$1" = "--loadcells-zoffset" ]; then
             if [ "$probe" != "loadcells" ]; then
@@ -2434,6 +2446,11 @@ install_config_updater
             echo "FATAL: Loadcells for z-offset is not supported for your printer ($MODEL)"
             exit 1
         fi
+    fi
+
+    if [ "$afc" = "true" ] && [ ! -f /usr/data/pellcorp/k1/patches/cfs.cfg.${model} ]; then
+        echo "FATAL: AFC is not supported for your printer ($MODEL)"
+        exit 1
     fi
 
     echo "INFO: Mode is $mode"
@@ -2919,6 +2936,11 @@ install_config_updater
 
     echo "installed_sha=$PELLCORP_GIT_SHA" >> /usr/data/pellcorp.done
     sync
+
+    if [ "$afc" = "true" ]; then
+        echo
+        /usr/data/pellcorp/k1/install-cfs.sh || exit $?
+    fi
 
     exit 0
 } 2>&1 | tee -a $LOG_FILE
