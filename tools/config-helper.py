@@ -4,7 +4,7 @@
 # https://github.com/pyscaffold/configupdater
 #
 
-import optparse, os, sys
+import optparse, os, re, sys
 import os.path
 from configupdater import ConfigUpdater
 from configupdater.block import Comment, Space
